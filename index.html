@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>每一秒的房价</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='80'>⏱</text></svg>">
+<style>
+:root{
+  --bg:#08080A;
+  --bg-2:#0D0D10;
+  --card:#121215;
+  --card-2:#17171B;
+  --line:rgba(255,255,255,.10);
+  --line-2:rgba(255,255,255,.055);
+  --text:#F4F4F6;
+  --text-2:#9797A0;
+  --text-3:#56565E;
+  --fire:#FF5A1F;
+  --fire-dim:rgba(255,90,31,.14);
+  --loss:#FF3B30;
+  --gain:#30D158;
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:hidden;min-height:100vh;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(1100px 520px at 50% -8%, rgba(255,90,31,.16), transparent 62%),
+    radial-gradient(700px 420px at 92% 108%, rgba(70,110,255,.07), transparent 60%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(circle at 50% 35%, #000 0%, transparent 78%);
+  mask-image:radial-gradient(circle at 50% 35%, #000 0%, transparent 78%);
+}
+#app{position:relative;z-index:1}
+
+/* ---------- 通用 ---------- */
+.view{padding:0 22px;animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.view[hidden]{display:none !important}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.shell{width:min(520px,100%);margin:0 auto}
+.tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+/* ---------- 首页 ---------- */
+#setup{min-height:100vh;display:flex;align-items:center;padding-top:56px;padding-bottom:56px}
+.eyebrow{
+  font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--text-3);font-weight:600;margin-bottom:22px;
+  display:flex;align-items:center;gap:9px;
+}
+.eyebrow .dot{width:5px;height:5px;border-radius:50%;background:var(--fire);
+  box-shadow:0 0 10px var(--fire);animation:blink 2.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.28}}
+
+h1{font-size:clamp(26px,6.4vw,38px);line-height:1.22;letter-spacing:-.022em;font-weight:640}
+h1 .accent{
+  background:linear-gradient(100deg,#FF8A3D,#FF3D00);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.sub{margin-top:14px;font-size:14.5px;line-height:1.65;color:var(--text-2);max-width:400px}
+
+.field{margin-top:30px}
+.field:first-of-type{margin-top:40px}
+.label{
+  font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--text-3);font-weight:600;margin-bottom:10px;
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+}
+.label .opt{letter-spacing:0;text-transform:none;color:#3E3E46;font-weight:500}
+
+.money-row{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px;transition:border-color .22s}
+.money-row:focus-within{border-color:rgba(255,90,31,.6)}
+.money-row .unit{font-size:13px;color:var(--text-3);font-weight:500;flex:none}
+.money-row .cur{font-size:20px;color:var(--text-2);font-weight:500;flex:none}
+.money-row input{
+  flex:1;min-width:0;background:transparent;border:none;outline:none;color:var(--text);
+  -webkit-appearance:none;appearance:none;box-shadow:none;
+  -webkit-text-fill-color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+#price,#present{
+  font-size:34px;font-weight:640;letter-spacing:-.03em;padding:2px 0;
+}
+#present{font-size:26px;font-weight:560}
+input::placeholder{color:#3A3A42;font-weight:500}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+
+.year-row{display:flex;align-items:center;gap:18px}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;flex:1;height:26px;background:none;cursor:pointer;outline:none;
+}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--fire) var(--pct,20%), rgba(255,255,255,.10) var(--pct,20%))}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;margin-top:-9px;
+  background:#fff;border:none;box-shadow:0 0 0 5px rgba(255,90,31,.10),0 2px 10px rgba(0,0,0,.6);
+  transition:transform .16s;
+}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.14)}
+input[type=range]::-moz-range-track{height:2px;background:rgba(255,255,255,.10)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:none}
+.year-val{flex:none;min-width:66px;text-align:right;font-size:26px;font-weight:640;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.year-val small{font-size:12px;color:var(--text-3);font-weight:500;margin-left:3px}
+
+.date-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+  border-bottom:1px solid var(--line);padding-bottom:13px}
+input[type=date]{
+  background:none;border:none;outline:none;color:var(--text);font-size:17px;font-weight:560;
+  font-variant-numeric:tabular-nums;flex:1;min-width:0;
+  color-scheme:dark;
+}
+.hint{font-size:11.5px;color:var(--text-3);line-height:1.6;margin-top:9px}
+
+.cta{margin-top:38px}
+.btn{
+  width:100%;height:56px;border:none;border-radius:14px;cursor:pointer;
+  font-size:15.5px;font-weight:640;letter-spacing:.01em;color:#fff;
+  background:linear-gradient(180deg,#FF6B2C,#F53800);
+  box-shadow:0 12px 36px rgba(255,77,0,.26), inset 0 1px 0 rgba(255,255,255,.28);
+  transition:transform .16s, box-shadow .18s, filter .18s;
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 16px 44px rgba(255,77,0,.34), inset 0 1px 0 rgba(255,255,255,.28)}
+.btn:active{transform:translateY(1px) scale(.994);filter:brightness(.95)}
+.foot{margin-top:22px;font-size:11px;color:#5C5C66;text-align:center;line-height:1.7}
+
+.privnote{display:flex;align-items:center;gap:8px;margin-top:15px;font-size:11.5px;color:var(--text-3);line-height:1.6}
+.privnote svg{flex:none;opacity:.6}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.hint.ok{color:#30D158}
+.hint.bad{color:#FF6357}
+.codepanel{margin-top:0;border:1px solid var(--line-2);border-radius:13px;background:var(--card);padding:16px 16px 14px}
+.cd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.8;color:#C4C4CE;word-break:break-all;user-select:all;-webkit-user-select:all}
+.cdrow{display:flex;align-items:center;gap:10px;margin-top:15px;flex-wrap:wrap}
+.mini{height:29px;padding:0 13px;border-radius:8px;border:1px solid rgba(255,90,31,.34);background:rgba(255,90,31,.09);color:#FF8F5C;font-size:12px;font-weight:620;cursor:pointer;font-family:inherit;transition:.18s}
+.mini:hover{background:rgba(255,90,31,.17);color:#FFAB80}
+.mini.ok{border-color:rgba(48,209,88,.42);background:rgba(48,209,88,.10);color:#30D158}
+.cdtip{font-size:11px;color:var(--text-3);line-height:1.6}
+
+
+/* ---------- 仪表盘 ---------- */
+#dash{padding-top:0;padding-bottom:calc(80px + env(safe-area-inset-bottom));min-height:100vh;min-height:100svh}
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) 2px 12px;
+  background:linear-gradient(180deg,rgba(8,8,10,.94),rgba(8,8,10,.72) 70%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+.topbar .house{display:flex;align-items:center;gap:9px;min-width:0}
+.topbar .house .hz{width:6px;height:6px;border-radius:50%;background:var(--fire);box-shadow:0 0 10px var(--fire);flex:none}
+.topbar .house .nm{
+  font-size:13px;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ghost{
+  flex:none;background:rgba(255,255,255,.045);border:1px solid var(--line-2);
+  color:var(--text-2);font-size:12px;font-weight:560;height:32px;padding:0 13px;border-radius:9px;
+  cursor:pointer;transition:.18s;font-family:inherit;
+}
+.ghost:hover{background:rgba(255,255,255,.085);color:var(--text);border-color:var(--line)}
+.ghost:active{transform:scale(.97)}
+
+.hero{padding:34px 0 0;text-align:center}
+.hero .cap{
+  font-size:11px;letter-spacing:.19em;text-transform:uppercase;color:var(--text-3);font-weight:600;
+  margin-bottom:16px;
+}
+.big{
+  font-size:clamp(46px,13.5vw,104px);font-weight:660;letter-spacing:-.048em;line-height:1;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,#FFFFFF 26%,#8E8E98 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  display:inline-flex;align-items:baseline;gap:0;white-space:nowrap;
+}
+.big .sign{font-size:.46em;font-weight:560;letter-spacing:0;opacity:.95}
+.big .cur{font-size:.46em;font-weight:560;letter-spacing:-.01em;margin-right:1px;opacity:.62;
+  -webkit-text-fill-color:#9E9EA8;color:#9E9EA8}
+.big .unitTag{font-size:.42em;font-weight:600;margin-left:6px;letter-spacing:-.01em;
+  -webkit-text-fill-color:#8E8E98;color:#8E8E98}
+.big.gain{background:linear-gradient(180deg,#A6F7BE 18%,#12A052 100%);
+  -webkit-background-clip:text;background-clip:text}
+.big.gain .cur,.big.gain .unitTag{-webkit-text-fill-color:#3FD57D;color:#3FD57D}
+.big.loss{background:linear-gradient(180deg,#FFB9AC 12%,#FF3B30 96%);
+  -webkit-background-clip:text;background-clip:text}
+.big.loss .cur,.big.loss .unitTag{-webkit-text-fill-color:#FF6357;color:#FF6357}
+.per{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);font-weight:600;margin-top:16px}
+.rateNote{margin:14px auto 0;max-width:430px;font-size:11.5px;line-height:1.65;color:var(--text-3);padding:0 8px}
+
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--line-2) 20%,var(--line-2) 80%,transparent);margin:36px 0 0}
+
+.burn{
+  text-align:center;padding:40px 0 4px;
+}
+.burn .cap2{font-size:11px;letter-spacing:.19em;text-transform:uppercase;color:var(--text-3);font-weight:600;margin-bottom:12px}
+.burnEq{margin-top:12px;font-size:11px;color:var(--text-3);letter-spacing:.02em}
+.gcap{margin:26px 0 10px;font-size:11px;letter-spacing:.04em;color:var(--text-3);font-weight:600;text-align:center;line-height:1.75;padding:0 24px}
+#burned{
+  font-size:clamp(30px,8.4vw,54px);font-weight:660;letter-spacing:-.035em;line-height:1.08;
+  font-variant-numeric:tabular-nums;color:var(--fire);
+  display:inline-block;padding:0 6px;
+}
+#burned .dec{font-size:.48em;font-weight:600;opacity:.52;letter-spacing:0;margin-left:-.04em}
+.lived{margin-top:13px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+.lived b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+@media (max-width:430px){
+  .cell{padding:14px 6px 13px}
+  .cell .v{font-size:15px}
+  .cell .k{font-size:9px;letter-spacing:.08em}
+  .gcap{padding:0 8px}
+  .qcard{padding:18px 15px 16px}
+  .codepanel{padding:14px 13px 12px}
+  .cd{font-size:11px}
+  .lrow .k{font-size:11.5px}
+  .lrow .v{font-size:15px}
+  .equiv li{padding:13px 13px}
+}
+
+/* 分页 */
+.tabs{display:flex;gap:7px;margin:16px 0 6px}
+.tab{flex:1;height:40px;border-radius:10px;border:1px solid var(--line-2);background:rgba(255,255,255,.028);
+  color:var(--text-3);font-size:12.5px;font-weight:620;cursor:pointer;font-family:inherit;transition:.18s;letter-spacing:.01em}
+.tab:hover{color:var(--text-2);background:rgba(255,255,255,.06)}
+.tab.on{background:rgba(255,90,31,.11);border-color:rgba(255,90,31,.36);color:#FF8F5C}
+
+/* 第二页 */
+#page2{padding-top:22px}
+.p2top{text-align:center;padding:8px 0 6px}
+.p2top .cap{font-size:11px;letter-spacing:.19em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.p2top h2{margin-top:14px;font-size:clamp(28px,7.6vw,42px);font-weight:660;letter-spacing:-.045em;line-height:1.16}
+.p2top h2 .accent{color:var(--fire)}
+
+.qcard{margin-top:22px;border:1px solid var(--line-2);border-radius:16px;background:var(--card);padding:20px 18px 18px}
+.qk{font-size:12.5px;font-weight:620;color:var(--text-2);letter-spacing:.01em}
+.qrow{display:flex;align-items:baseline;gap:8px;margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:11px}
+.qrow .cur{font-size:16px;color:var(--text-3);font-weight:560}
+.qrow input{flex:1;min-width:0;background:transparent;border:none;outline:none;color:var(--text);
+  font-size:26px;font-weight:640;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
+  -webkit-appearance:none;appearance:none;-webkit-text-fill-color:var(--text)}
+.qrow .unit{font-size:12px;color:var(--text-3);font-weight:520;flex:none}
+.qcap{margin-top:20px;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.qnum{margin-top:7px;font-size:26px;font-weight:660;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--text)}
+.qnum.fire{color:var(--fire)}
+.qnum.gain{color:var(--gain)}
+.qbig{margin-top:6px;font-size:clamp(33px,9.6vw,64px);font-weight:680;letter-spacing:-.05em;line-height:1.06;
+  font-variant-numeric:tabular-nums;color:var(--fire)}
+.qbig.gain{color:var(--gain)}
+.qsub{margin-top:11px;font-size:12px;line-height:1.72;color:var(--text-3)}
+
+.bars{margin-top:20px}
+.bar{margin-top:14px}
+.bar .bh{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:var(--text-2);font-weight:560}
+.bar .bh b{font-variant-numeric:tabular-nums;font-weight:640;font-size:13px;color:var(--text)}
+.bar .bt2{margin-top:8px;height:7px;border-radius:99px;background:rgba(255,255,255,.055);overflow:hidden}
+.bar .bt2 i{display:block;height:100%;border-radius:99px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+.quake{margin-top:26px;border-radius:16px;padding:26px 20px;text-align:center;
+  border:1px solid rgba(255,59,48,.24);
+  background:radial-gradient(120% 140% at 50% 0%,rgba(255,59,48,.16),rgba(255,59,48,.03) 60%,transparent)}
+.quake.gain{border-color:rgba(48,209,88,.24);
+  background:radial-gradient(120% 140% at 50% 0%,rgba(48,209,88,.15),rgba(48,209,88,.03) 60%,transparent)}
+.quake .qt{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.quake .qmain{margin-top:18px;font-size:clamp(38px,10.5vw,84px);font-weight:690;letter-spacing:-.055em;line-height:1;
+  font-variant-numeric:tabular-nums;color:var(--fire)}
+.quake.gain .qmain{color:var(--gain)}
+.quake .ql{margin-top:16px;font-size:13px;line-height:1.75;color:var(--text-2);max-width:420px;margin-left:auto;margin-right:auto}
+.quake .ql b{color:var(--text);font-weight:640}
+
+.grid4{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+  background:var(--line-2);border:1px solid var(--line-2);border-radius:14px;overflow:hidden;
+  margin-top:0;
+}
+.cell{background:var(--bg-2);padding:16px 12px 15px;text-align:center}
+.cell .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.cell .v{margin-top:9px;font-size:17px;font-weight:640;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+
+.block{margin-top:30px}
+.block .bt{
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);font-weight:600;
+  margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.block .bt::after{content:"";flex:1;height:1px;background:var(--line-2)}
+
+.equiv{list-style:none;display:flex;flex-direction:column;gap:1px;
+  background:var(--line-2);border:1px solid var(--line-2);border-radius:13px;overflow:hidden}
+.equiv li{
+  background:var(--bg-2);padding:14px 16px;display:flex;align-items:baseline;justify-content:space-between;gap:14px;
+}
+.equiv li .l{font-size:13.5px;color:var(--text-2)}
+.equiv li .l s{color:var(--text-3);text-decoration:none;font-weight:600}
+.equiv li .r{font-size:14.5px;font-weight:640;letter-spacing:-.01em;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* 浮亏 */
+.pnl{margin-top:34px;border:1px solid rgba(255,59,48,.22);border-radius:14px;
+  background:linear-gradient(180deg,rgba(255,59,48,.06),rgba(255,59,48,.015));padding:22px 18px;text-align:center}
+.pnl.gain{border-color:rgba(48,209,88,.22);background:linear-gradient(180deg,rgba(48,209,88,.06),rgba(48,209,88,.015))}
+.pnl .cap3{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.pnl .amt{margin-top:10px;font-size:clamp(30px,8vw,46px);font-weight:680;letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;color:var(--loss)}
+.pnl.gain .amt{color:var(--gain)}
+.pnl .pct{margin-top:8px;font-size:12.5px;color:var(--text-2);font-weight:500}
+.pnl .note{margin-top:12px;font-size:12.5px;line-height:1.6;color:var(--text-2);padding-top:12px;border-top:1px solid var(--line-2)}
+
+/* 账本 */
+.ledger{margin-top:34px;border:1px solid var(--line-2);border-radius:14px;
+  background:var(--card);padding:2px 18px 4px}
+.lrow{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding:15px 0;border-bottom:1px solid var(--line-2)}
+.lrow:last-of-type{border-bottom:none;padding-bottom:17px}
+.lrow .k{font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.lrow .v{font-size:16px;font-weight:640;font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+.lrow.total .k{color:var(--text);font-weight:620;font-size:13px}
+.lrow.total .v{font-size:22px;font-weight:680;letter-spacing:-.035em}
+.lnote{padding:14px 0 14px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.72;color:var(--text-2)}
+
+/* 高级模型 */
+.adv{margin-top:38px;border:1px solid var(--line-2);border-radius:15px;background:var(--card);overflow:hidden}
+.adv-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 17px;cursor:pointer;user-select:none}
+.adv-head .tl{min-width:0}
+.adv-head .h{font-size:14px;font-weight:620;letter-spacing:-.01em}
+.adv-head .s{font-size:11.5px;color:var(--text-3);margin-top:4px;line-height:1.5}
+.sw{flex:none;width:44px;height:25px;border-radius:99px;background:rgba(255,255,255,.09);position:relative;transition:.24s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#8A8A94;transition:.24s}
+.sw.on{background:linear-gradient(90deg,rgba(255,90,31,.55),rgba(255,61,0,.85))}
+.sw.on::after{left:22px;background:#fff;box-shadow:0 0 12px rgba(255,90,31,.9)}
+.adv-body{padding:0 17px 20px;border-top:1px solid var(--line-2);display:none}
+.adv-body.open{display:block;animation:rise .3s ease both}
+
+.gapbox{
+  margin-top:18px;padding:15px 15px;border-radius:11px;background:rgba(255,90,31,.07);
+  border:1px solid rgba(255,90,31,.20);
+}
+.gapbox .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:7px}
+.gapbox .row .k{font-size:12px;color:var(--text-2)}
+.gapbox .row .v{font-size:15px;font-weight:640;font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+.gapbox .row:last-child{margin-bottom:0;padding-top:8px;border-top:1px solid rgba(255,90,31,.18)}
+.gapbox .row:last-child .k{color:var(--text);font-weight:600}
+.gapbox .row:last-child .v{color:var(--fire);font-size:17px}
+.gapbox .tip{margin-top:10px;font-size:11.5px;line-height:1.6;color:#B4B4BC}
+
+.brk{margin-top:20px}
+.brk-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2)}
+.brk-row:last-child{border-bottom:none}
+.brk-row .n{font-size:12.5px;color:var(--text-2);flex:1;min-width:0}
+.brk-row .p{font-size:11.5px;color:var(--text-3);font-variant-numeric:tabular-nums;flex:none;width:44px;text-align:right}
+.brk-row .b{flex:none;width:74px;height:3px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.brk-row .b i{display:block;height:100%;border-radius:2px;background:var(--fire);transition:width .3s}
+.brk-row.minus .b i{background:var(--gain)}
+.brk-row .a{font-size:12.5px;font-weight:620;font-variant-numeric:tabular-nums;flex:none;width:76px;text-align:right}
+
+.pfield{margin-top:20px}
+.pfield .lab{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--text-2);margin-bottom:2px}
+.pfield .lab .vv{font-size:13px;font-weight:640;color:var(--text);font-variant-numeric:tabular-nums}
+.pfield input[type=range]{width:100%}
+
+.src-btn{
+  margin-top:18px;width:100%;height:42px;border-radius:10px;cursor:pointer;font-family:inherit;
+  background:rgba(255,255,255,.035);border:1px solid var(--line-2);color:var(--text-2);
+  font-size:12.5px;font-weight:560;transition:.18s;
+}
+.src-btn:hover{background:rgba(255,255,255,.07);color:var(--text)}
+
+/* 弹窗 */
+.sheet{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:0}
+.sheet.open{display:flex}
+.sheet-card{
+  width:min(560px,100%);max-height:82vh;overflow-y:auto;background:#101013;
+  border:1px solid var(--line);border-bottom:none;border-radius:20px 20px 0 0;
+  padding:26px 22px 34px;animation:slideup .32s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes slideup{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sheet-card h3{font-size:17px;font-weight:640;letter-spacing:-.015em}
+.sheet-card .desc{font-size:12.5px;color:var(--text-2);line-height:1.7;margin-top:8px}
+.src-list{margin-top:22px;display:flex;flex-direction:column;gap:18px}
+.src-item{border-left:2px solid rgba(255,90,31,.35);padding-left:14px}
+.src-item .t{font-size:13.5px;font-weight:620;color:var(--text)}
+.src-item .d{font-size:12px;color:var(--text-2);line-height:1.65;margin-top:5px}
+.src-item .c{font-size:10.5px;color:var(--text-3);line-height:1.6;margin-top:6px;font-family:var(--mono)}
+.close-band{position:sticky;bottom:0;margin-top:26px}
+.close-band button{width:100%;height:46px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(255,255,255,.06);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+
+@media (max-width:400px){
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  .cell .v{font-size:15px}
+}
+@media (prefers-reduced-motion:reduce){
+  #burned{animation:none}
+  .view{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ============ 首页 ============ -->
+<section id="setup" class="view">
+  <div class="shell">
+    <div class="eyebrow"><span class="dot"></span>Per Minute Cost Clock</div>
+    <h1>这套房，<br>每分钟吃掉你<span class="accent">多少钱</span>？</h1>
+    <p class="sub">填两个数：买它花了多少、什么时候搬进去的。剩下的交给它。</p>
+    <div class="privnote">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <span>基于本地运算，服务器不记录数据</span>
+    </div>
+
+    <div class="field">
+      <div class="label"><span>是否有代码可一键填写？</span><span class="opt">可选 · 有就粘进来</span></div>
+      <div class="money-row">
+        <input id="codeIn" type="text" placeholder="粘贴上次存下的那串码" style="font-size:16px;font-weight:520;letter-spacing:.01em" maxlength="400" autocomplete="off" aria-label="房屋数据码">
+      </div>
+      <div class="hint" id="codeHint">页面最下面生成的那串 PS1 开头的码。贴进来，房价、日期、现值、名字一次填好；没有就跳过。</div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span>买房多少钱？</span><span class="opt">总价，含税费装修更好</span></div>
+      <div class="money-row">
+        <span class="cur">¥</span>
+        <input id="price" class="tnum" type="number" inputmode="decimal" value="500" min="0" step="1" aria-label="房价总价，单位万元">
+        <span class="unit">万</span>
+      </div>
+      <div class="hint">填你自己真实掏出去的钱，别填中介挂牌价。</div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span>什么时候搬进去的</span></div>
+      <div class="date-row">
+        <input id="buyDate" type="date" aria-label="买入或入住日期">
+      </div>
+      <div class="hint">从这天起，这套房的计价器就开始跳了。</div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span>现在你觉得它还值多少</span><span class="opt">可选 · 填了才出浮亏</span></div>
+      <div class="money-row">
+        <span class="cur">¥</span>
+        <input id="present" class="tnum" type="number" inputmode="decimal" placeholder="现在市值" min="0" step="1" aria-label="当前市值，单位万元">
+        <span class="unit">万</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label"><span>给它起个名</span><span class="opt">可选</span></div>
+      <div class="money-row">
+        <input id="name" type="text" placeholder="比如：武清杨村 89 平" style="font-size:18px;font-weight:560" maxlength="20" aria-label="房子名称">
+      </div>
+    </div>
+
+    <div class="cta">
+      <button class="btn" id="start">开始计时</button>
+      <div class="foot">全部计算在你本机完成，不上传、不联网、不登记。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 仪表盘 ============ -->
+<section id="dash" class="view" hidden>
+  <div class="shell">
+    <div class="topbar">
+      <div class="house">
+        <span class="hz"></span>
+        <span class="nm" id="houseName">这间房</span>
+      </div>
+      <button class="ghost" id="editBtn">重新填写</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" data-p="1">这套房</button>
+      <button class="tab" data-p="2">换个算法看</button>
+    </div>
+
+    <div id="page1">
+    <div class="hero">
+      <div class="cap">此刻 · 这套房平均每分钟</div>
+      <div class="big tnum"><span class="sign" id="rateSign"></span><span class="cur" id="rateCur">¥</span><span id="perSec" class="tnum">0.0053</span><span id="unitTag" class="unitTag"></span></div>
+      <div class="per">per minute</div>
+      <div class="rateNote" id="rateNote">净投入 ÷ 已经过去的分钟数</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="gcap" id="gridCap">按这一分钟的速度一直持续 · 每小时要烧多少</div>
+    <div class="grid4">
+      <div class="cell"><div class="k">每小时</div><div class="v tnum" id="cHour">¥0</div></div>
+      <div class="cell"><div class="k">每天</div><div class="v tnum" id="cDay">¥0</div></div>
+      <div class="cell"><div class="k">每月</div><div class="v tnum" id="cMonth">¥0</div></div>
+      <div class="cell"><div class="k">每年</div><div class="v tnum" id="cYear">¥0</div></div>
+    </div>
+
+    <div class="burn">
+      <div class="cap2" id="burnCap">这套房已经吃掉你</div>
+      <div id="burned" class="tnum"><span id="burnedInt">¥0</span><span class="dec" id="burnedDec">.00</span></div>
+      <div class="burnEq" id="burnEq">本金 + 持有成本 − 现在能卖的钱</div>
+      <div class="lived">
+        已住 <b id="livedDur">0 天</b> · 从 <b id="fromDate">—</b> 起
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="bt">换算成你熟悉的东西</div>
+      <ul class="equiv" id="equivList"></ul>
+    </div>
+
+    <div id="pnlBox"></div>
+
+    <div class="adv">
+      <div class="adv-head" id="advHead">
+        <div class="tl">
+          <div class="h">真实成本模型</div>
+          <div class="s" id="advSub">资金成本 + 物理折旧 + 维护 − 增值</div>
+        </div>
+        <div class="sw" id="advSw"></div>
+      </div>
+      <div class="adv-body" id="advBody">
+        <div class="gapbox" id="gapBox"></div>
+
+        <div class="brk" id="brkList"></div>
+
+        <div class="pfield">
+          <div class="lab"><span>首付比例</span><span class="vv" id="vDown">30%</span></div>
+          <input type="range" id="rDown" min="0" max="100" step="5" value="30">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>按揭利率</span><span class="vv" id="vMort">3.1%</span></div>
+          <input type="range" id="rMort" min="1" max="8" step="0.1" value="3.1">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>无风险机会成本</span><span class="vv" id="vOpp">2.5%</span></div>
+          <input type="range" id="rOpp" min="0" max="6" step="0.1" value="2.5">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>房龄</span><span class="vv" id="vAge">5 年</span></div>
+          <input type="range" id="rAge" min="0" max="50" step="1" value="5">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>土地占总价比例</span><span class="vv" id="vLand">55%</span></div>
+          <input type="range" id="rLand" min="20" max="80" step="5" value="55">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>维护与物业（年）</span><span class="vv" id="vMaint">1.5%</span></div>
+          <input type="range" id="rMaint" min="0" max="4" step="0.1" value="1.5">
+        </div>
+        <div class="pfield">
+          <div class="lab"><span>预期房价年变动</span><span class="vv" id="vGr">0%</span></div>
+          <input type="range" id="rGr" min="-10" max="10" step="0.5" value="0">
+        </div>
+
+        <button class="src-btn" id="srcBtn">这些参数从哪来 —— 模型出处</button>
+      </div>
+    </div>
+
+    <div class="block" style="margin-top:34px">
+      <div class="bt">带走这串码</div>
+      <div class="codepanel">
+        <div class="cd" id="codeVal">生成中…</div>
+        <div class="cdrow">
+          <button class="mini" id="copyCode">复制这串码</button>
+          <span class="cdtip">下次粘回首页顶部，数字一次全回来</span>
+        </div>
+      </div>
+      <div class="hint">它只在你手上：在本机生成、在本机解析，没有一次网络请求。别人看到这串东西，读不出你的房价和地址。</div>
+    </div>
+
+    <div class="foot" style="margin-top:40px">
+      参考价仅用于换算，不构成任何投资建议。<br>
+      模型参数可在上方自行调整，结果随之变化。
+    </div>
+    </div><!-- /page1 -->
+
+    <div id="page2" hidden>
+      <div class="p2top">
+        <div class="cap">换个算法 · 同一个决定</div>
+        <h2>如果当初<br>这套房你只是<span class="accent">租</span>着住</h2>
+      </div>
+
+      <div class="qcard">
+        <div class="qk">这个小区，租一个月要多少钱</div>
+        <div class="qrow">
+          <span class="cur">¥</span>
+          <input id="rent" class="tnum" type="number" inputmode="numeric" min="0" step="100" aria-label="月租金，单位元">
+          <span class="unit">元 / 月</span>
+        </div>
+
+        <div class="qcap" id="qLossCap">你这段时间净砸进去</div>
+        <div class="qnum fire" id="qLoss">—</div>
+        <div class="qsub" id="qLossSub"></div>
+
+        <div class="qcap" id="qRentCap">同样的钱，在这儿够租</div>
+        <div class="qbig" id="qRent">—</div>
+        <div class="qsub" id="qRentSub">—</div>
+      </div>
+
+      <div class="bars">
+        <div class="bar">
+          <div class="bh"><span>你实际住了</span><b id="bLiveV">—</b></div>
+          <div class="bt2"><i id="bLive" style="width:0%;background:linear-gradient(90deg,#7E7E8A,#B6B6C0)"></i></div>
+        </div>
+        <div class="bar">
+          <div class="bh"><span id="bRentL">这些钱够你租</span><b id="bRentV">—</b></div>
+          <div class="bt2"><i id="bRent" style="width:0%;background:linear-gradient(90deg,#FF6B2C,#F53800)"></i></div>
+        </div>
+      </div>
+
+      <div class="qcard">
+        <div class="qk">如果这笔钱，当初没进楼市</div>
+        <div class="qcap">本金 · 你实际掏出去的首付与全款</div>
+        <div class="qnum" id="qPrincipal">—</div>
+        <div class="qcap">投进纳指，按年化 <b id="vNdq">14%</b> 复利到今天</div>
+        <div class="qbig gain" id="qNdaq">—</div>
+        <div class="qsub" id="qNdaqSub">—</div>
+        <input type="range" id="rNdq" min="0" max="25" step="0.5" value="14" style="margin-top:18px">
+        <div class="qsub" style="margin-top:6px">纳指近二十年价格年化约 13.7%，含分红约 14.5%。这不是预测，只是给你一个参照系 —— 历史上那笔钱如果没进房子，能走多远。</div>
+      </div>
+
+      <div class="quake" id="quake">
+        <div class="qt" id="quakeCap">—</div>
+        <div class="qmain" id="quakeMain">—</div>
+        <div class="ql" id="quakeLine">—</div>
+      </div>
+
+      <div class="foot" style="margin-top:34px">
+        两种算法都不是命运，只是让你看清这笔钱被放在了哪里。
+      </div>
+    </div><!-- /page2 -->
+  </div>
+</section>
+
+</div>
+
+<!-- ============ 出处弹窗 ============ -->
+<div class="sheet" id="sheet">
+  <div class="sheet-card">
+    <h3>这套模型不是拍脑袋拍的</h3>
+    <p class="desc">“每分钟成本”这个数字背后是住房经济学里成熟的一套框架，不是把房价除一除那么简单。以下每一处参数都能追到出处。</p>
+    <div class="src-list">
+      <div class="src-item">
+        <div class="t">建筑折旧 3%–5%/年，且非线性</div>
+        <div class="d">上海二手房特征价格模型实证，控制住“同批建成”的群体效应后，建筑年折旧率落在 3%–5%，前期快、后期慢；中等价位住宅折旧最快。</div>
+        <div class="c">郝前进、陈杰，《房龄、折旧率与住房价格——基于上海数据的实证研究》，《世界经济文汇》2012(6)</div>
+      </div>
+      <div class="src-item">
+        <div class="t">土地不折旧，只有建筑物折旧</div>
+        <div class="d">把房价拆成土地价格与结构价格后，结构的几何折旧率估计为 6.33%/年。若用合并价估算，折旧率会被系统性低估——这正是本工具先把房价拆成土地和建筑两部分的原因。</div>
+        <div class="c">Diewert, Residential Property Price Indexes (2022), Review of Income and Wealth；World Bank, user cost of owner-occupied housing</div>
+      </div>
+      <div class="src-item">
+        <div class="t">年持有成本 UC = P × (i + δ + m + τ − g)</div>
+        <div class="d">自有住房的真实年成本不是房价除以年限，而是资金成本、折旧、维护、持有税之和，再减去预期资本增值。美国实证均值约 5.9%，其中折旧约 2 个百分点。</div>
+        <div class="c">Poterba (1984), QJE；Poterba &amp; Sinai, National Tax Journal 2011</div>
+      </div>
+      <div class="src-item">
+        <div class="t">中国无持有环节房产税，τ 取 0</div>
+        <div class="d">与美国 1.2% 的房产税不同，国内持有环节基本无税，物业费已并入 m。直接套美国参数会把成本算虚高，所以这里做了本地化。</div>
+        <div class="c">本地参数调整</div>
+      </div>
+      <div class="src-item">
+        <div class="t">房龄的边际折价</div>
+        <div class="d">深圳二手房研究发现楼龄每增加一年，价格下降约 6.8%（一般小区）。老房折价加速的真实机制是“房龄+贷款年限”的银行约束压缩了买家池，而非砖体老化本身。</div>
+        <div class="c">《中学学区对周边小区二手房房价的溢价分析——以深圳市为例》，《北京大学学报（自然科学版）》2019</div>
+      </div>
+    </div>
+    <div class="close-band"><button id="closeSheet">知道了</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   常量
+   ============================================================ */
+var SEC_YEAR   = 365.25 * 86400;      // 31,557,600 秒
+var SEC_DAY    = 86400;
+var SEC_HOUR   = 3600;
+var STORE_KEY  = "perSecondCost.v1";
+
+/* 分房龄的建筑物年折旧率（复旦实证 3%-5%，前快后慢） */
+function depRateByAge(age){
+  if (age <= 5)  return 0.050;
+  if (age <= 10) return 0.040;
+  if (age <= 20) return 0.035;
+  if (age <= 30) return 0.030;
+  return 0.025;                       // 30 年以上：物理更慢，但另有贷款约束折价（未计入）
+}
+
+/* ============================================================
+   工具函数
+   ============================================================ */
+var $ = function(id){ return document.getElementById(id); };
+
+function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+
+function dateInputStr(d){
+  return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate());
+}
+
+function defaultBuyDate(){
+  var d = new Date();
+  d.setFullYear(d.getFullYear() - 5);
+  return dateInputStr(d);
+}
+
+function fmtMoney(n, digits){
+  if (digits === undefined) digits = 2;
+  if (!isFinite(n)) return "¥0";
+  var neg = n < 0;
+  var s = Math.abs(n).toLocaleString("zh-CN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
+  return (neg ? "-¥" : "¥") + s;
+}
+
+function fmtShort(n){
+  if (!isFinite(n)) return "¥0";
+  var a = Math.abs(n);
+  var trim = function(s){ return s.indexOf(".") > -1 ? s.replace(/\.?(0+)$/, "") : s; };
+  if (a >= 1e8) return "¥" + trim((n/1e8).toFixed(2)) + "亿";
+  if (a >= 1e4){
+    var w = n / 1e4, aw = Math.abs(w);
+    var d = aw >= 100 ? 0 : (aw >= 10 ? 1 : 2);
+    return "¥" + trim(w.toFixed(d)) + "万";
+  }
+  if (a >= 1000) return "¥" + Math.round(n).toLocaleString("zh-CN");
+  return "¥" + n.toFixed(0);
+}
+
+/* 带千分位的整数金额，用于换算列表 */
+function fmtPriceTag(n){
+  if (!isFinite(n)) return "¥0";
+  if (n < 0.01) return "¥" + n.toFixed(4);
+  return "¥" + n.toLocaleString("zh-CN", { maximumFractionDigits: n < 1 ? 2 : 0 });
+}
+
+/* 每秒成本的有效位数：越小给越多位，才能看出量级 */
+function fmtRate(r){
+  if (!isFinite(r)) return "0";
+  var a = Math.abs(r);
+  if (a >= 1)     return r.toFixed(2);
+  if (a >= 0.01)  return r.toFixed(4);
+  if (a >= 0.001) return r.toFixed(5);
+  return r.toFixed(6);
+}
+
+/* 秒 → 人话时长 */
+function durText(sec){
+  if (!isFinite(sec) || sec <= 0) return "0 秒";
+  if (sec < 0.01) return "<0.01 秒";
+  if (sec < 1)     return sec.toFixed(2) + " 秒";
+  if (sec < 60)    return sec.toFixed(sec < 10 ? 1 : 0) + " 秒";
+  if (sec < 3600)  return Math.floor(sec/60) + " 分钟 " + Math.floor(sec%60) + " 秒";
+  if (sec < SEC_DAY){
+    var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60);
+    return h + " 小时 " + m + " 分";
+  }
+  if (sec < SEC_YEAR) return (sec/SEC_DAY).toFixed(sec/SEC_DAY < 10 ? 1 : 0) + " 天";
+  return (sec/SEC_YEAR).toFixed(2) + " 年";
+}
+
+/* 日历式“已住多久”，精确到秒 */
+function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+
+function livedText(fromMs, toMs){
+  if (toMs <= fromMs) return "还没开始";
+  var ms = toMs - fromMs;
+
+  var totalSec = Math.floor(ms / 1000);
+  var clock = pad2(Math.floor(totalSec / 3600) % 24) + ":" +
+              pad2(Math.floor(totalSec / 60) % 60) + ":" +
+              pad2(totalSec % 60);
+
+  if (ms < 86400 * 1000) return clock;
+
+  var f = new Date(fromMs), t = new Date(toMs);
+  var y = t.getFullYear() - f.getFullYear();
+  var m = t.getMonth() - f.getMonth();
+  var d = t.getDate() - f.getDate();
+  if (d < 0){
+    m -= 1;
+    var prev = new Date(t.getFullYear(), t.getMonth(), 0);
+    d += prev.getDate();
+  }
+  if (m < 0){ y -= 1; m += 12; }
+  var parts = [];
+  if (y > 0) parts.push(y + " 年");
+  if (m > 0) parts.push(m + " 个月");
+  parts.push(d + " 天");
+  return parts.join(" ") + " · " + clock;
+}
+
+/* ============================================================
+   状态
+   ============================================================ */
+var S = {
+  name: "",
+  price: 500,          // 万元
+  buyDate: defaultBuyDate(),
+  present: "",         // 万元，可空
+  rent: 0,             // 元/月，0=未填（按房价估算）
+  adv: {
+    enabled: false,
+    down: 0.30,
+    mort: 0.031,
+    opp: 0.025,
+    age: 5,
+    land: 0.55,
+    maint: 0.015,
+    growth: 0,
+    ndq: 0.14
+  }
+};
+
+function loadState(){
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    var o = JSON.parse(raw);
+    if (!o || typeof o.price !== "number") return false;
+    S.name    = o.name || "";
+    S.price   = o.price;
+    S.buyDate = o.buyDate || defaultBuyDate();
+    S.present = (o.present === undefined ? "" : o.present);
+    S.rent    = Number(o.rent) || 0;
+    if (o.adv) for (var k in o.adv) if (S.adv.hasOwnProperty(k)) S.adv[k] = o.adv[k];
+    return true;
+  }catch(e){ return false; }
+}
+
+function saveState(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){}
+}
+
+/* ============================================================
+   计算
+   ============================================================ */
+/* 基础口径：只有本金。买了多少、现在值多少，差额摊到每一秒 */
+function basicPerSec(){
+  var P  = S.price * 10000;
+  var pvW = parseFloat(S.present);
+  var pv  = (isFinite(pvW) && pvW > 0) ? pvW * 10000 : 0;
+  return (P - pv) / SEC_YEAR;   /* 仅用于高级面板对照，实际按已住秒数算 */
+}
+
+/* 用户成本模型：UC = P × (i + δ + m + τ − g) */
+function advModel(){
+  var P = S.price * 10000;
+  var down  = S.adv.down;
+  var mort  = S.adv.mort;
+  var opp   = S.adv.opp;
+
+  /* 资金成本：自有资金部分按机会成本，贷款部分按按揭利率 */
+  var i = down * opp + (1 - down) * mort;
+
+  /* 物理折旧只作用于建筑物部分 */
+  var structShare = 1 - S.adv.land;
+  var dPhys = depRateByAge(S.adv.age) * structShare;
+
+  var maint  = S.adv.maint;
+  var tau    = 0;                 // 国内持有环节无房产税
+  var growth = S.adv.growth;
+
+  var rate = i + dPhys + maint + tau - growth;
+  var ucYear = P * rate;
+  var perSec = ucYear / SEC_YEAR;
+
+  return {
+    P: P, i: i, dPhys: dPhys, maint: maint, tau: tau,
+    growth: growth, rate: rate, ucYear: ucYear, perSec: perSec,
+    structShare: structShare, down: down, mort: mort, opp: opp
+  };
+}
+
+/* ------------------------------------------------------------
+   核心账本
+   净投入 = 买入本金 + 已产生的持有成本 − 当前市值
+   平均每分钟 = 净投入 ÷ 已经过去的分钟数
+   未填市值时按 0 计，即“这套房对我一文不值”的沉没口径
+   基础模式只计资金占用（机会成本），高级模式计入折旧、维护等全部持有成本
+   ------------------------------------------------------------ */
+function computeStats(){
+  var P  = S.price * 10000;
+  var pvW = parseFloat(S.present);
+  var hasPv = isFinite(pvW) && pvW > 0;
+  var pv = hasPv ? pvW * 10000 : 0;
+
+  var now     = Date.now();
+  var livedMs = Math.max(0, now - buyMs);
+  var livedSec = Math.max(1, livedMs / 1000);
+  var livedYr  = livedMs / (365.25 * 24 * 3600 * 1000);
+
+  var adv  = advModel();
+  /* 基础模式：只算“这笔钱不生息”的代价（默认 2.5% 无风险机会成本），
+     这是随时间线性增长的项，也是这块数字能一秒一秒往上跳的原因 */
+  var rate = S.adv.enabled ? adv.rate : S.adv.opp;
+
+  var annualCost  = P * rate;
+  var costAccrued = annualCost * livedYr;
+
+  var assetGain = hasPv ? (pv - P) : null;
+  var netCost   = P + costAccrued - pv;
+  var perSec    = livedSec > 0 ? netCost / livedSec : 0;
+  var perMin    = livedSec > 0 ? netCost / (livedSec / 60) : 0;
+
+  return {
+    P: P, pv: pv, hasPv: hasPv,
+    livedSec: livedSec, livedYr: livedYr,
+    rate: rate, annualCost: annualCost, costAccrued: costAccrued,
+    assetGain: assetGain, netCost: netCost, perSec: perSec, perMin: perMin,
+    marginalPerSec: annualCost / SEC_YEAR,
+    adv: adv
+  };
+}
+
+
+/* ------------------------------------------------------------
+   房码：本机可逆混淆
+   payload = [总价(万), 日期 YYYYMMDD, 现值(万，0=没填), 名字]
+   字节 → XOR 固定密钥流 → base64url → 附 4 位校验和
+   全程在本机完成，一次网络请求都没有
+   ------------------------------------------------------------ */
+var CODE_PREFIX = "PS1-";
+var CODE_SEED_SRC = "perSecondCost.v1::house-code::20261126";
+
+var CODE_KEY = (function(){
+  var seed = 0x9e3779b9;
+  for (var i=0;i<CODE_SEED_SRC.length;i++){
+    seed = ((seed ^ CODE_SEED_SRC.charCodeAt(i)) >>> 0) * 16777619 >>> 0;
+  }
+  var k = [], x = seed || 1;
+  for (var j=0;j<64;j++){
+    x = (x * 1103515245 + 12345) >>> 0;
+    k.push((x >>> 16) & 0xff);
+  }
+  return k;
+})();
+
+function xorBytes(arr){
+  var out = new Uint8Array(arr.length);
+  for (var i=0;i<arr.length;i++) out[i] = arr[i] ^ CODE_KEY[i % 64];
+  return out;
+}
+
+function bytesToB64u(b){
+  var str = "";
+  for (var i=0;i<b.length;i++) str += String.fromCharCode(b[i]);
+  return btoa(str).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+function b64uToBytes(str){
+  var t = str.replace(/-/g,"+").replace(/_/g,"/");
+  while (t.length % 4) t += "=";
+  var bin = atob(t), out = new Uint8Array(bin.length);
+  for (var i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function codeCk(body){
+  var h = 0x811c9dc5;
+  for (var i=0;i<body.length;i++){
+    h ^= body.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  var t = (h >>> 0).toString(36);
+  while (t.length < 4) t = "0" + t;
+  return t.slice(-4);
+}
+
+function dateToInt(dstr){
+  var dp = String(dstr || "").split("-");
+  if (dp.length !== 3) return 0;
+  var n = parseInt(dp[0] + dp[1] + dp[2], 10);
+  return isFinite(n) ? n : 0;
+}
+
+function intToDate(v){
+  var t = String(v || 0);
+  if (t.length !== 8) return "";
+  return t.slice(0,4) + "-" + t.slice(4,6) + "-" + t.slice(6,8);
+}
+
+function encodeCode(){
+  var pv = (S.present === "" || S.present === null || S.present === undefined)
+    ? 0 : Number(S.present);
+  if (!isFinite(pv) || pv <= 0) pv = 0;
+  var arr = [Number(S.price) || 0, dateToInt(S.buyDate), pv, String(S.name || "")];
+
+  var bytes = new TextEncoder().encode(JSON.stringify(arr));
+  var body  = bytesToB64u(xorBytes(bytes));
+  return CODE_PREFIX + body + "-" + codeCk(body);
+}
+
+function decodeCode(raw){
+  var t = String(raw || "").replace(/[\s\u00a0]+/g, "");
+  if (!t) return { err: "empty" };
+  if (t.slice(0, CODE_PREFIX.length).toUpperCase() !== CODE_PREFIX.toUpperCase())
+    return { err: "prefix" };
+
+  var m = t.slice(CODE_PREFIX.length).match(/^([A-Za-z0-9_-]{8,})-([0-9a-z]{4})$/);
+  if (!m) return { err: "shape" };
+
+  var body = m[1], ck = m[2].toLowerCase();
+  if (codeCk(body) !== ck) return { err: "check" };
+
+  var bytes;
+  try { bytes = xorBytes(b64uToBytes(body)); } catch(e){ return { err: "b64" }; }
+
+  var arr;
+  try { arr = JSON.parse(new TextDecoder("utf-8").decode(bytes)); }
+  catch(e){ return { err: "json" }; }
+
+  if (!arr || arr.length < 4) return { err: "field" };
+  return { ok: true, price: arr[0], dint: arr[1], pv: arr[2], name: arr[3] };
+}
+
+function applyCode(d){
+  S.price = Math.max(0, Number(d.price) || 0);
+  var dt = intToDate(d.dint);
+  if (dt) S.buyDate = dt;
+  var pv = Number(d.pv) || 0;
+  S.present = pv > 0 ? String(pv) : "";
+  S.name    = String(d.name || "").slice(0, 20);
+  syncSetupInputs();
+  saveState();
+}
+
+function codeSummary(){
+  var parts = [];
+  parts.push(S.price > 0 ? S.price + " 万" : "总价待填");
+  parts.push(S.buyDate);
+  parts.push(S.present ? "现值 " + S.present + " 万" : "现值未填");
+  if (S.name) parts.push(S.name);
+  return "已读入：" + parts.join(" · ");
+}
+
+function renderCode(){
+  $("codeVal").textContent = encodeCode();
+}
+
+
+/* ------------------------------------------------------------
+   第二页：租金对照 + 机会成本对照
+   ------------------------------------------------------------ */
+function monthFromRent(){
+  var r = Number(S.rent);
+  if (isFinite(r) && r > 0) return r;
+  var P = S.price * 10000;              /* 国内租售比约 1.8%/年，粗估一个月租 */
+  return Math.max(600, Math.round(P * 0.018 / 12 / 100) * 100);
+}
+
+function qwDur(years){
+  if (!isFinite(years) || years <= 0) return "0";
+  if (years < 1){
+    var m = Math.max(1, Math.round(years * 12));
+    return m + " 个月";
+  }
+  var y = Math.floor(years), m = Math.round((years - y) * 12);
+  if (m === 12){ y += 1; m = 0; }
+  return y + " 年" + (m > 0 ? " " + m + " 个月" : "");
+}
+
+function renderPage2(){
+  if (!(S.price > 0)) return;
+
+  var st  = computeStats();
+  var P   = st.P;
+  var net = st.netCost;
+  var gain = net < 0;
+  var rent = monthFromRent();
+  var years = st.livedYr;
+
+  /* --- 净砸进去 --- */
+  var lossEl = $("qLoss");
+  lossEl.textContent = fmtMoney(Math.abs(net), 0);
+  lossEl.className = "qnum " + (gain ? "gain" : "fire");
+  $("qLossCap").textContent = gain ? "这套房反而给你赚了" : "你这段时间净砸进去";
+  $("qRentCap").textContent = gain ? "赚回来的钱，够它白住" : "同样的钱，在这儿够租";
+  $("qLossSub").textContent = st.hasPv
+    ? "本金 + 这些年的持有成本 − 现在能卖的钱"
+    : "还没填当前市值 —— 这里按“这套房现在一分不值”算，是最狠的算法";
+
+  /* --- 够租多久 --- */
+  var months = rent > 0 ? Math.abs(net) / rent : 0;
+  var rentYears = months / 12;
+
+  $("qRent").textContent = qwDur(rentYears);
+  $("qRent").className = "qbig" + (gain ? " gain" : "");
+  $("qRentSub").innerHTML = gain
+    ? "按 <b>¥" + Math.round(rent).toLocaleString("zh-CN") + " / 月</b>算，它给你赚回来的钱，够在这儿白住 " +
+      Math.round(months).toLocaleString("zh-CN") + " 个月。而这套房你已经住了 " + qwDur(years) + "。"
+    : "按 <b>¥" + Math.round(rent).toLocaleString("zh-CN") + " / 月</b>算，这是 " +
+      Math.round(months).toLocaleString("zh-CN") + " 个月的房租。而这套房你已经住了 " +
+      qwDur(years) + "。";
+
+  /* --- 条形对照 --- */
+  var maxV = Math.max(years, rentYears, 0.05);
+  $("bLive").style.width = Math.min(100, years / maxV * 100).toFixed(1) + "%";
+  $("bRent").style.width = Math.min(100, rentYears / maxV * 100).toFixed(1) + "%";
+  $("bLiveV").textContent = qwDur(years);
+  $("bRentV").textContent = qwDur(rentYears);
+  $("bRentL").textContent = gain ? "赚回来的钱够白住" : "这些钱够你租";
+
+  /* --- 纳指 --- */
+  var r    = S.adv.ndq;
+  var ndq  = P * Math.pow(1 + r, years);
+  var pvNow = st.hasPv ? st.pv : P;
+  var gap  = ndq - pvNow;
+
+  $("qPrincipal").textContent = fmtMoney(P, 0);
+  $("qNdaq").textContent = fmtMoney(ndq, 0);
+  $("qNdaqSub").innerHTML =
+    qwDur(years) + "，按年化 " + (r * 100).toFixed(1) + "% 滚下来，这笔钱是 <b>¥" +
+    Math.round(ndq).toLocaleString("zh-CN") + "</b>。" +
+    (st.hasPv
+      ? "这套房现在值 ¥" + Math.round(st.pv).toLocaleString("zh-CN") + "，纳指那边" +
+        (gap >= 0 ? "多出 <b>" + fmtShort(gap) + "</b>。" : "反倒少了 <b>" + fmtShort(-gap) + "</b>。")
+      : "还没填现值，先只跟本金比：纳指那边" +
+        (gap >= 0 ? "多出 <b>" + fmtShort(gap) + "</b>。" : "反倒少了 <b>" + fmtShort(-gap) + "</b>。"));
+
+  /* --- 结语 --- */
+  var q = $("quake");
+  q.className = "quake" + (gain ? " gain" : "");
+  $("vNdq").textContent = (r * 100).toFixed(r * 100 % 1 ? 1 : 0) + "%";
+
+  if (gain){
+    $("quakeCap").textContent = "同一笔钱，你少赚了";
+    $("quakeMain").textContent = fmtShort(Math.abs(gap));
+    $("quakeLine").innerHTML = gap >= 0
+      ? "这套房没让你亏，还倒赚 <b>" + fmtShort(Math.abs(net)) + "</b>。可那笔本金要是进了纳指，今天是 <b>¥" +
+        Math.round(ndq).toLocaleString("zh-CN") + "</b> —— 你依然少赚 <b>" + fmtShort(gap) + "</b>。"
+      : "少见的一幕：这套房跑赢了纳指 <b>" + fmtShort(Math.abs(gap)) + "</b>。这次是房子赢了，别急着骂它。";
+  } else {
+    $("quakeCap").textContent = "这些钱，够你在这儿再住";
+    $("quakeMain").textContent = qwDur(rentYears);
+    $("quakeLine").innerHTML =
+      "你为了这 <b>" + qwDur(years) + "</b>，把 <b>¥" + Math.round(net).toLocaleString("zh-CN") + "</b> 压进了一堆砖里。" +
+      "换成房租，这笔钱够住 <b>" + qwDur(rentYears) + "</b> —— 你等于提前把 " +
+      Math.round(rentYears * 12).toLocaleString("zh-CN") + " 个月的房租一次性付清，" +
+      "却只住进了其中 <b>" + qwDur(years) + "</b> 的那一段。";
+  }
+}
+
+/* ============================================================
+   首页
+   ============================================================ */
+function syncSetupInputs(){
+  $("price").value    = S.price;
+  $("buyDate").value  = S.buyDate;
+  $("present").value  = S.present;
+  $("name").value     = S.name;
+}
+
+function paintSlider(el){
+  var min = parseFloat(el.min || 0), max = parseFloat(el.max || 100);
+  var pct = ((parseFloat(el.value) - min) / (max - min)) * 100;
+  el.style.setProperty("--pct", pct + "%");
+}
+
+function bindSetup(){
+  $("price").addEventListener("input", function(){
+    var v = parseFloat(this.value);
+    S.price = isFinite(v) ? Math.max(0, v) : 0;
+  });
+  $("price").addEventListener("blur", function(){
+    if (this.value === "" || parseFloat(this.value) !== S.price) this.value = S.price;
+  });
+
+  $("buyDate").addEventListener("change", function(){
+    if (this.value) S.buyDate = this.value;
+  });
+
+  $("present").addEventListener("input", function(){
+    S.present = this.value;
+  });
+
+  $("name").addEventListener("input", function(){
+    S.name = this.value;
+  });
+
+  $("codeIn").addEventListener("input", function(){
+    var hint = $("codeHint");
+    var v = this.value.replace(/\s+/g, " ");
+    if (!v.trim()){
+      hint.className = "hint";
+      hint.textContent = "页面最下面生成的那串 PS1 开头的码。贴进来，房价、日期、现值、名字一次填好；没有就跳过。";
+      return;
+    }
+    if (v.replace(/\s+/g, "").length < 12) return;   /* 还在敲，先别报错 */
+
+    var r = decodeCode(v);
+    if (r.ok){
+      applyCode(r);
+      hint.className = "hint ok";
+      hint.textContent = codeSummary();
+    } else {
+      hint.className = "hint bad";
+      hint.textContent = (r.err === "check" || r.err === "json" || r.err === "b64")
+        ? "这串码校验不过 —— 多半是复制时少了一截，回原页面整串重新复制一次。"
+        : "看着不像房码。它应该以 PS1- 开头，后面只有字母、数字和横杠。";
+    }
+  });
+
+  $("start").addEventListener("click", function(){
+    /* 总价为 0 时给个提示，不强行拦截 */
+    if (!(S.price > 0)){
+      $("price").focus();
+      $("price").parentNode.style.borderColor = "rgba(255,59,48,.7)";
+      setTimeout(function(){
+        $("price").parentNode.style.borderColor = "";
+      }, 900);
+      return;
+    }
+    saveState();
+    goDashboard();
+  });
+}
+
+/* ============================================================
+   仪表盘渲染
+   ============================================================ */
+var tickId = null;
+var buyMs = 0;
+
+function goDashboard(){
+  $("setup").hidden = true;
+  var dash = $("dash");
+  dash.hidden = false;
+  dash.style.animation = "none";
+  void dash.offsetWidth;
+  dash.style.animation = "";
+
+  buyMs = new Date(S.buyDate + "T00:00:00").getTime();
+
+  $("houseName").textContent = S.name ? S.name : "这间房";
+  $("fromDate").textContent  = S.buyDate;
+
+  renderStatic();
+  renderCode();
+  if (!$("rent").value) $("rent").value = monthFromRent();
+  startTick();
+}
+
+function renderStatic(){
+  var st = computeStats();
+
+  renderRate(st.perMin, st);
+  var even = st.hasPv && Math.abs(st.netCost) < 1000;
+  if (even){
+    $("equivList").innerHTML =
+      '<li><div class="l">这套房已经不再往你身上花钱了 —— 涨的和花的两清</div><div class="r">—</div></li>';
+  } else {
+    renderEquiv(st.perSec);
+  }
+  renderBurn(st);
+  renderLedger(st);
+
+  /* 四宫格：把“这一秒”往后折算，和主数字同一口径 */
+  var even = st.hasPv && Math.abs(st.netCost) < 1000;
+  var pm = even ? 0 : Math.abs(st.perMin);
+  var g  = st.perMin < 0;
+  $("cHour").textContent  = fmtShort(pm * 60);
+  $("cDay").textContent   = fmtShort(pm * 60 * 24);
+  $("cMonth").textContent = fmtShort(pm * 60 * 24 * 30.44);
+  $("cYear").textContent  = fmtShort(pm * 60 * 24 * 365.25);
+  $("gridCap").textContent = even
+    ? "这套房刚好白住 · 涨的和花的两清"
+    : (g ? "按这一分钟的速度一直持续 · 每小时往回赚多少"
+         : "按这一分钟的速度一直持续 · 每小时要烧多少");
+
+  renderAdv();
+}
+
+/* 主数字：净投入 ÷ 已住分钟数。可能极大（刚买入），也可能为负（涨得比成本多） */
+var paintRateTxt = "", paintSignTxt = "", paintUnitTxt = "";
+function renderRate(n, st){
+  /* 涨的钱刚好被持有开销吃干净：与其显示 0.0000001，不如直接说白住 */
+  var even = !!(st && st.hasPv && Math.abs(st.netCost) < 1000);
+
+  if (even){
+    if (paintRateTxt !== "白住"){ $("perSec").textContent = "白住"; paintRateTxt = "白住"; }
+    if (paintSignTxt !== ""){ $("rateSign").textContent = ""; paintSignTxt = ""; }
+    if ($("rateCur").textContent !== "") $("rateCur").textContent = "";
+    if (paintUnitTxt !== ""){ $("unitTag").textContent = ""; paintUnitTxt = ""; }
+    var b0 = document.querySelector(".big");
+    b0.classList.remove("gain"); b0.classList.remove("loss");
+
+    var note0 = "涨的那点钱，刚好被这几年的开销吃干净 —— 一天没白住，也一分没赚。";
+    if (note0 !== lastNoteTxt){ $("rateNote").textContent = note0; lastNoteTxt = note0; }
+    return;
+  }
+
+  var neg = n < 0;
+  var a = Math.abs(n);
+  var num, unit;
+
+  if (a >= 1e8)       { num = (a/1e8).toFixed(2); unit = "亿"; }
+  else if (a >= 1e4)  { num = (a/1e4).toFixed(a >= 1e5 ? 0 : 1); unit = "万"; }
+  else if (a >= 1)    { num = a.toFixed(2); unit = ""; }
+  else if (a >= 0.01) { num = a.toFixed(4); unit = ""; }
+  else if (a >= 0.001){ num = a.toFixed(5); unit = ""; }
+  else                { num = a.toFixed(6); unit = ""; }
+
+  var el = $("perSec");
+  var st2 = neg ? "−" : "";
+  if (num !== paintRateTxt){ el.textContent = num; paintRateTxt = num; }
+  if (st2 !== paintSignTxt){ $("rateSign").textContent = st2; paintSignTxt = st2; }
+  if ($("rateCur").textContent !== "¥") $("rateCur").textContent = "¥";
+  if (unit !== paintUnitTxt){ $("unitTag").textContent = unit; paintUnitTxt = unit; }
+
+  var big = document.querySelector(".big");
+  big.classList.toggle("gain", neg);
+  big.classList.toggle("loss", !neg && st && st.hasPv && st.netCost > 0);
+
+  if (st && st.livedSec > 0){
+    var note;
+    if (neg){
+      note = "扣掉市值变化后，你已经在往回赚 —— 每分钟 ¥" + fmtRate(Math.abs(n));
+    } else if (!st.hasPv){
+      note = "没填市值，先按最坏情况算：" + fmtShort(st.netCost) + " 全摊在 " +
+             Math.round(st.livedSec / 60).toLocaleString("zh-CN") + " 分钟里";
+    } else {
+      note = "净投入 " + fmtShort(st.netCost) + " 摊在 " +
+             Math.round(st.livedSec / 60).toLocaleString("zh-CN") + " 分钟里";
+    }
+    if (note !== lastNoteTxt){ $("rateNote").textContent = note; lastNoteTxt = note; }
+  }
+}
+
+/* 累计块：和主数字同一口径（净投入），保证 每分钟 × 分钟数 = 这个数 */
+var lastBurnInt = "";
+var lastLivedTxt = "";
+var lastNoteTxt  = "";
+function paintBurn(v){
+  var a  = Math.abs(v);
+  var ip = Math.floor(a);
+  var dp = Math.round((a - ip) * 10000);
+  if (dp >= 10000){ ip += 1; dp = 0; }
+
+  var it = "¥" + ip.toLocaleString("zh-CN");
+  if (it !== lastBurnInt){ $("burnedInt").textContent = it; lastBurnInt = it; }
+
+  var dec = (dp < 10 ? "000" : dp < 100 ? "00" : dp < 1000 ? "0" : "") + dp;
+  $("burnedDec").textContent = "." + dec;
+}
+
+var lastBurnCap = "", lastBurnEq = "";
+function renderBurn(st){
+  var net = st.netCost;
+  var neg = net < 0;
+
+  var cap = (st.hasPv && Math.abs(net) < 1000)
+    ? "这套房刚好白住"
+    : (st.hasPv ? (neg ? "这套房已经给你赚了" : "这套房已经吃掉你")
+                : "这套房已经吃掉你");
+  if (cap !== lastBurnCap){ $("burnCap").textContent = cap; lastBurnCap = cap; }
+
+  paintBurn((st.hasPv && Math.abs(net) < 1000) ? 0 : net);
+  $("burned").style.color = neg ? "#30D158" : "var(--fire)";
+
+  var hasCost = st.costAccrued > 1;
+  var eq = st.hasPv
+    ? (hasCost ? "本金 + 持有成本 − 现在能卖的钱" : "本金 − 现在能卖的钱")
+    : (hasCost ? "本金 + 持有成本（还没填现值，按一分不值算）" : "本金（还没填现值，按一分不值算）");
+  if (eq !== lastBurnEq){ $("burnEq").textContent = eq; lastBurnEq = eq; }
+}
+
+function renderEquiv(ps){
+  var neg = ps < 0;
+  var a = Math.abs(ps);
+  if (!(a > 0)){
+    $("equivList").innerHTML = '<li><div class="l">秒数还太短，换算不出来</div><div class="r">—</div></li>';
+    return;
+  }
+
+  var items = [
+    { label: "一粒大米",  price: 0.0002, mode: "rate" },
+    { label: "一张地铁票", price: 3,    mode: "dur" },
+    { label: "一杯奶茶",   price: 15,   mode: "dur" },
+    { label: "一顿外卖",   price: 25,   mode: "dur" },
+    { label: "一部新 iPhone", price: 5999, mode: "dur" },
+    { label: "一台顶配笔记本", price: 25000, mode: "dur" }
+  ];
+
+  var html = "";
+  items.forEach(function(it){
+    var secs = it.price / a;
+    if (it.mode === "rate"){
+      html += '<li><div class="l">这房子每 <s>' + durText(secs) + '</s> ' +
+              (neg ? "就赚回" : "吃掉") + '一粒大米</div>' +
+              '<div class="r">' + fmtPriceTag(it.price) + '</div></li>';
+    } else if (neg){
+      html += '<li><div class="l">这套房每 <s>' + durText(secs) +
+              '</s> 就赚回' + it.label + '</div>' +
+              '<div class="r">' + fmtPriceTag(it.price) + '</div></li>';
+    } else {
+      html += '<li><div class="l">花 <s>' + fmtPriceTag(it.price) +
+              '</s> 买' + it.label + '，只够这房子住</div>' +
+              '<div class="r">' + durText(secs) + '</div></li>';
+    }
+  });
+  $("equivList").innerHTML = html;
+}
+
+function renderLedger(st){
+  var box = $("pnlBox");
+  if (!(S.price > 0)){ box.innerHTML = ""; return; }
+
+  var cost = st.costAccrued;
+  var hasCost = cost > 1;
+  var costLabel = S.adv.enabled ? "持有成本" : "持有成本 · 资金占用 " + (S.adv.opp*100).toFixed(1) + "%/年";
+
+  /* 没填市值：报买入本金，再加累计持有成本 */
+  if (!st.hasPv){
+    var rows = '<div class="lrow"><span class="k">买入价</span>' +
+               '<span class="v" style="color:#F4F4F6">' + fmtMoney(st.P, 0) + '</span></div>';
+    if (hasCost){
+      rows += '<div class="lrow"><span class="k">' + costLabel + '</span>' +
+              '<span class="v" style="color:#FF5A1F">−' + fmtMoney(cost, 0) + '</span></div>';
+    }
+    rows += '<div class="lrow" style="border-bottom:none">' +
+            '<span class="k">还没填当前市值</span>' +
+            '<span class="v" style="color:#6A6A74;font-weight:520;font-size:13px">填一下，才知道净赚净亏</span></div>';
+    box.innerHTML = '<div class="ledger">' + rows + '</div>';
+    return;
+  }
+
+  var gain = st.assetGain;
+  var net  = gain - cost;
+  var isUp = net >= 0;
+  var days = Math.round(st.livedSec / SEC_DAY);
+
+  var note;
+  if (Math.abs(net) < 1000){
+    note = "刚好白住。房子涨的那部分，扣掉这些年的资金成本和开销，基本清零。";
+  } else if (isUp){
+    note = "净赚 <b style='color:#30D158'>" + fmtShort(net) + "</b> —— 这套房不但白住了 " +
+           days.toLocaleString("zh-CN") + " 天，还倒贴你钱。";
+  } else {
+    note = "净亏 <b style='color:#FF3B30'>" + fmtShort(Math.abs(net)) + "</b> —— 等于你已经白住了 " +
+           days.toLocaleString("zh-CN") + " 天，而这些天，计价器一秒都没停。";
+  }
+
+  var rows2 =
+    '<div class="lrow">' +
+      '<span class="k">买入价</span>' +
+      '<span class="v" style="color:#F4F4F6">' + fmtMoney(st.P, 0) + '</span>' +
+    '</div>' +
+    '<div class="lrow">' +
+      '<span class="k">现在能卖</span>' +
+      '<span class="v" style="color:' + (gain >= 0 ? "#30D158" : "#FF3B30") + '">' +
+        fmtMoney(st.pv, 0) + '</span>' +
+    '</div>';
+  if (hasCost){
+    rows2 += '<div class="lrow"><span class="k">' + costLabel + '</span>' +
+             '<span class="v" style="color:#FF5A1F">−' + fmtMoney(cost, 0) + '</span></div>';
+  }
+  var even = Math.abs(net) < 1000;
+  rows2 +=
+    '<div class="lrow total">' +
+      '<span class="k">净结果</span>' +
+      '<span class="v" style="color:' + (even || isUp ? "#30D158" : "#FF3B30") + '">' +
+        (even ? "±" : (isUp ? "+" : "−")) + fmtMoney(even ? 0 : Math.abs(net), 0) + '</span>' +
+    '</div>' +
+    '<div class="lnote">' + note + '</div>';
+
+  box.innerHTML = '<div class="ledger">' + rows2 + '</div>';
+}
+
+function renderAdv(){
+  var adv  = advModel();
+
+  var sw = $("advSw");
+  if (S.adv.enabled) sw.classList.add("on"); else sw.classList.remove("on");
+  $("advBody").classList.toggle("open", S.adv.enabled);
+
+  /* 参数回显 */
+  $("rDown").value  = Math.round(S.adv.down * 100);
+  $("vDown").textContent = Math.round(S.adv.down * 100) + "%";
+  $("rMort").value  = (S.adv.mort * 100).toFixed(1);
+  $("vMort").textContent = (S.adv.mort * 100).toFixed(1) + "%";
+  $("rOpp").value   = (S.adv.opp * 100).toFixed(1);
+  $("vOpp").textContent = (S.adv.opp * 100).toFixed(1) + "%";
+  $("rAge").value   = S.adv.age;
+  $("vAge").textContent = S.adv.age + " 年";
+  $("rLand").value  = Math.round(S.adv.land * 100);
+  $("vLand").textContent = Math.round(S.adv.land * 100) + "%";
+  $("rMaint").value = (S.adv.maint * 100).toFixed(1);
+  $("vMaint").textContent = (S.adv.maint * 100).toFixed(1) + "%";
+  $("rGr").value    = (S.adv.growth * 100).toFixed(1);
+  $("vGr").textContent = (S.adv.growth * 100).toFixed(1) + "%";
+
+  $("advSub").textContent =
+    (S.adv.enabled ? "已启用 · 年成本率 " : "开启后 · 年成本率 ") +
+    (adv.rate * 100).toFixed(2) + "%";
+
+  /* 真实持有成本 */
+  $("gapBox").innerHTML =
+    '<div class="row"><span class="k">年成本率</span><span class="v">' + (adv.rate * 100).toFixed(2) + '%</span></div>' +
+    '<div class="row"><span class="k">每年白流走</span><span class="v" style="color:#FF5A1F">' + fmtShort(adv.ucYear) + '</span></div>' +
+    '<div class="row"><span class="k">折合每秒</span><span class="v">¥' + fmtRate(adv.perSec) + ' / 秒</span></div>' +
+    '<div class="tip">这笔钱不体现在任何账单上 —— 没有发票、没有短信，只是钱本来能生息，放进房子里就不生息了。</div>';
+
+  /* 分解 */
+  var parts = [
+    { name: "资金成本 i",     v: adv.i,     minus: false },
+    { name: "物理折旧 δ",     v: adv.dPhys, minus: false },
+    { name: "维护与物业 m",   v: adv.maint, minus: false },
+    { name: "持有税 τ",       v: adv.tau,   minus: false },
+    { name: "预期增值 g",     v: -adv.growth, minus: adv.growth > 0 }
+  ];
+  var maxAbs = 0.0001;
+  parts.forEach(function(p){ if (Math.abs(p.v) > maxAbs) maxAbs = Math.abs(p.v); });
+
+  var rows = "";
+  parts.forEach(function(p){
+    var pct = p.v * 100;
+    var w = Math.min(100, Math.abs(p.v) / maxAbs * 100);
+    var money = adv.P * p.v;
+    rows +=
+      '<div class="brk-row' + (p.minus ? " minus" : "") + '">' +
+        '<div class="n">' + p.name + '</div>' +
+        '<div class="b"><i style="width:' + w.toFixed(1) + '%"></i></div>' +
+        '<div class="p">' + (pct >= 0 ? "" : "") + pct.toFixed(2) + '%</div>' +
+        '<div class="a">' + (money >= 0 ? "+" : "−") + fmtShort(Math.abs(money)) + '</div>' +
+      '</div>';
+  });
+  rows +=
+    '<div class="brk-row" style="border-top:1px solid rgba(255,255,255,.10);margin-top:6px;padding-top:11px">' +
+      '<div class="n" style="color:#F4F4F6;font-weight:620">综合年成本率</div>' +
+      '<div class="b" style="width:74px;background:rgba(255,90,31,.14)"><i style="width:100%"></i></div>' +
+      '<div class="p" style="color:#FF5A1F;font-weight:640">' + (adv.rate*100).toFixed(2) + '%</div>' +
+      '<div class="a" style="color:#FF5A1F">' + fmtShort(adv.ucYear) + '</div>' +
+    '</div>';
+
+  $("brkList").innerHTML = rows;
+}
+
+/* 实时跳动：严格对齐墙钟的每一秒，整数和小数分开写，只动该动的那几位 */
+function startTick(){
+  if (tickId) clearInterval(tickId);
+
+  var lastLedgerAt = 0;
+  var lastP2At = 0;
+
+  function frame(){
+    var now = Date.now();
+    var st  = computeStats();
+    if (!isFinite(st.perMin)) st.perMin = 0;
+
+    renderRate(st.perMin, st);
+
+    var lt = livedText(buyMs, now);
+    if (lt !== lastLivedTxt){ $("livedDur").textContent = lt; lastLivedTxt = lt; }
+
+    renderBurn(st);
+
+    /* 账本是整块重建，3 秒一次，别太勤 */
+    if (now - lastLedgerAt > 3000){
+      lastLedgerAt = now;
+      renderLedger(st);
+    }
+
+    /* 第二页可见时，5 秒刷一次就够 */
+    if (!$("page2").hidden && now - lastP2At > 5000){
+      lastP2At = now;
+      renderPage2();
+    }
+  }
+
+  frame();
+  tickId = setInterval(frame, 1000);
+}
+
+/* 回到后台再回来，重新对时 */
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && tickId) startTick();
+});
+
+/* ============================================================
+   高级模型交互
+   ============================================================ */
+function bindAdv(){
+  $("advHead").addEventListener("click", function(){
+    S.adv.enabled = !S.adv.enabled;
+    saveState();
+    renderStatic();
+    renderAdv();
+  });
+
+  function bindParam(rangeId, labelId, key, scale, suffix, decimals){
+    $(rangeId).addEventListener("input", function(){
+      var v = parseFloat(this.value) / scale;
+      S.adv[key] = v;
+      $(labelId).textContent = (decimals ? v.toFixed(decimals) : Math.round(v)) + suffix;
+      paintSlider(this);
+      saveState();
+      renderStatic();
+    });
+    paintSlider($(rangeId));
+  }
+
+  bindParam("rDown", "vDown", "down",  100, "%", 0);
+  bindParam("rMort", "vMort", "mort",  100, "%", 1);
+  bindParam("rOpp",  "vOpp",  "opp",   100, "%", 1);
+  bindParam("rAge",  "vAge",  "age",   1,   " 年", 0);
+  bindParam("rLand", "vLand", "land",  100, "%", 0);
+  bindParam("rMaint","vMaint","maint", 100, "%", 1);
+  bindParam("rGr",   "vGr",   "growth",100, "%", 1);
+
+  $("srcBtn").addEventListener("click", function(e){
+    e.stopPropagation();
+    $("sheet").classList.add("open");
+  });
+  $("closeSheet").addEventListener("click", function(){
+    $("sheet").classList.remove("open");
+  });
+  $("sheet").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("open");
+  });
+}
+
+/* 复制房码 */
+function bindCode(){
+  $("copyCode").addEventListener("click", function(){
+    var btn = this;
+    var txt = $("codeVal").textContent || "";
+    var flash = function(){
+      btn.classList.add("ok");
+      btn.textContent = "已复制";
+      setTimeout(function(){
+        btn.classList.remove("ok");
+        btn.textContent = "复制这串码";
+      }, 1500);
+    };
+    var fallback = function(){
+      try{
+        var range = document.createRange();
+        range.selectNodeContents($("codeVal"));
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand("copy");
+        flash();
+      }catch(e){
+        try{ window.getSelection().selectAllChildren($("codeVal")); }catch(e2){}
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(flash, fallback);
+    } else {
+      fallback();
+    }
+  });
+}
+
+/* 分页与第二页交互 */
+function bindPage2(){
+  var tabs = document.querySelectorAll(".tab");
+  for (var i=0;i<tabs.length;i++){
+    tabs[i].addEventListener("click", function(){
+      var p = this.getAttribute("data-p");
+      for (var j=0;j<tabs.length;j++) tabs[j].classList.toggle("on", tabs[j] === this);
+      $("page1").hidden = (p !== "1");
+      $("page2").hidden = (p !== "2");
+      if (p === "2"){
+        if (!$("rent").value) $("rent").value = monthFromRent();
+        renderPage2();
+      }
+      window.scrollTo(0, 0);
+    });
+  }
+
+  $("rent").addEventListener("input", function(){
+    var v = parseFloat(this.value);
+    S.rent = (isFinite(v) && v > 0) ? v : 0;
+    saveState();
+    renderPage2();
+  });
+  $("rent").addEventListener("blur", function(){
+    if (this.value === "" || parseFloat(this.value) <= 0){
+      this.value = monthFromRent();
+      S.rent = 0;
+      saveState();
+      renderPage2();
+    }
+  });
+
+  $("rNdq").addEventListener("input", function(){
+    S.adv.ndq = parseFloat(this.value) / 100;
+    paintSlider(this);
+    saveState();
+    renderPage2();
+  });
+  paintSlider($("rNdq"));
+}
+
+/* 重新填写 */
+function bindEdit(){
+  $("editBtn").addEventListener("click", function(){
+    if (tickId){ clearInterval(tickId); tickId = null; }
+    $("dash").hidden = true;
+    $("setup").hidden = false;
+    syncSetupInputs();
+  });
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+function boot(){
+  if (!loadState()){
+    S.buyDate = defaultBuyDate();
+  }
+  syncSetupInputs();
+  bindSetup();
+  bindAdv();
+  bindEdit();
+  bindCode();
+  bindPage2();
+
+  /* 有历史记录 → 直接进仪表盘 */
+  if (loadState() && S.price > 0){
+    syncSetupInputs();
+    goDashboard();
+  }
+}
+
+boot();
+
+})();
+</script>
+</body>
+</html>
